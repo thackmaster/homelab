@@ -5,7 +5,7 @@ services:
       - 80:80
       - 443:443
     volumes:
-      - ${MNT}:/data
+      - ${MNT:-caddy}:/data
     environment:
       - CADDY_DOCKER_MODE=server
       - CADDY_CONTROLLER_NETWORK=10.200.0.0/24
