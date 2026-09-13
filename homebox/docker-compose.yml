@@ -8,13 +8,13 @@ services:
       - HBOX_LOG_LEVEL=info
       - HBOX_MODE=production
       - HBOX_STORAGE_DATA=/data/
-      - PUID=${UID}
-      - PGID=${GID}
+      - PUID=${UID:-1000}
+      - PGID=${GID:-1000}
       - HBOX_AUTH_API_KEY_PEPPER=${KEY}
     ports:
-      - ${PORT}:7745
+      - ${PORT:-7745}:7745
     volumes:
-      - ${MNT}:/data
+      - ${MNT:-homebox}:/data
     networks:
       - caddy
     deploy:
