@@ -1,0 +1,124 @@
+services:
+  postgres:
+    #hostname: kaneo-db
+    image: postgres:18-alpine
+    user: "${UID}:${GID}"
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASS}
+      - AUTH_SECRET=${AUTH_SECRET}
+    volumes:
+      - type: volume
+        source: nfs-config
+        target: /var/lib/postgresql
+        volume:
+          nocopy: true
+          subpath: db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaneo -d kaneo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  silo:
+    image: docker.io/pgsty/silo:RELEASE.2026-10-15T00-00-00Z
+    container_name: silo
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports: ["9001:9001", "9000:9000"]
+    environment:
+      MINIO_ROOT_USER: silo-admin
+      MINIO_ROOT_PASSWORD: ${SILO_PASS}
+    volumes:
+      - type: volume
+        source: nfs-config
+        target: /data
+        volume:
+          nocopy: true
+          subpath: silo
+    networks:
+      - default
+      - caddy
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "ready"]
+      interval: 30s
+    deploy:
+      labels:
+        caddy: "${S3_URL}"
+        caddy.request_body.max_size: "50MB"
+        caddy.reverse_proxy: "{{ upstreams 9000 }}"
+        caddy.reverse_proxy.header_up: "Host {host}"
+        caddy.tls: "internal"
+  
+  mailhog:
+    hostname: mailhog
+    image: mailhog/mailhog
+    ports:
+    - 1025:1025 # SMTP server port
+    - 8025:8025 # Web UI to read caught emails
+
+  kaneo:
+    hostname: kaneo
+    image: ghcr.io/usekaneo/kaneo:latest
+    ports:
+      - "5173:5173"
+    environment:
+      - KANEO_CLIENT_URL=${URL}
+      #- KANEO_API_URL=${URL}/api
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASS}
+      - AUTH_SECRET=${AUTH_SECRET}
+      - NOTIFICATION_SECRET_ENCRYPTION_KEY=${NOTIF_SECRET}
+      - KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true
+      - DISABLE_GUEST_ACCESS=true
+      - DISABLE_REGISTRATION=true
+      - S3_ENDPOINT=${S3_URL}
+      - S3_BUCKET=${S3_BUCKET}
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_ID}
+      - S3_SECRET_ACCESS_KEY=${S3_ACCESS_KEY}
+      - S3_REGION=us-east-1
+      - S3_FORCE_PATH_STYLE=true
+      - DISABLE_EMAIL_OTP_SIGN_IN=true
+      - SMTP_HOST=mailhog
+      - SMTP_PORT=1025
+      - SMTP_FROM=${SMTP_FROM}
+      - SMTP_SECURE=false
+      - SMTP_REQUIRE_TLS=false
+    depends_on:
+      - postgres
+      - silo
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:5173/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - default
+      - caddy
+    deploy:
+      labels:
+        caddy: ${URL}
+        caddy.reverse_proxy: "{{ upstreams 5173 }}"
+        caddy.tls: "internal"
+
+volumes:
+  nfs-config:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${NAS},rw,nolock,soft,nfsvers=4"
+      device: ":/volume1/nfs-share/kaneo"
+
+networks:
+  default:
+    name: kaneo_net
+    driver: overlay
+    internal: true
+  caddy:
+    name: caddy
+    external: true
