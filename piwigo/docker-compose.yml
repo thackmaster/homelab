@@ -1,0 +1,66 @@
+services:
+  piwigo-main:
+    image: lscr.io/linuxserver/piwigo:latest
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - PUID=${PIWIGO_UID}
+      - PGID=${PIWIGO_GID}
+    networks:
+      - default
+      - caddy
+    ports:
+      - ${PORT}:80
+    depends_on:
+      - piwigo-db
+    volumes:
+      - type: volume
+        source: nfs-config
+        target: /config
+        volume:
+          nocopy: true
+          subpath: config
+      - type: volume
+        source: nfs-config
+        target: /gallery
+        volume:
+          nocopy: true
+          subpath: gallery
+    deploy:
+      labels:
+        caddy: ${URL}
+        caddy.reverse_proxy: "{{ upstreams 80 }}"
+        caddy.tls: "internal"
+  piwigo-db:
+    image: docker.io/library/mariadb:lts
+    restart: unless-stopped
+    hostname: db
+    environment:
+      - MARIADB_RANDOM_ROOT_PASSWORD=true
+      - MARIADB_USER=${DB_USER}
+      - MARIADB_DATABASE=${DB_NAME}
+      - MARIADB_PASSWORD=${DB_PASS} 
+      - TZ=${TZ}
+    volumes:
+      - type: volume
+        source: nfs-config
+        target: /var/lib/mysql
+        volume:
+          nocopy: true
+          subpath: db
+
+volumes:
+  nfs-config:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${NAS},rw,nolock,soft,nfsvers=4"
+      device: ":${MNT_NAS}"
+
+networks:
+  default:
+    name: piwigo_net
+    driver: overlay
+    external: false
+  caddy:
+    external: true
