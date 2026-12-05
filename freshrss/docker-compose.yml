@@ -1,0 +1,40 @@
+services:
+  freshrss:
+    image: freshrss/freshrss:latest
+    hostname: freshrss
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: 10m
+    volumes:
+      - type: volume
+        source: nfs-config
+        target: /var/www/FreshRSS/data
+        volume:
+          nocopy: true
+          subpath: freshrss
+    environment:
+      TZ: ${TZ}
+      CRON_MIN: '3,33'
+      TRUSTED_PROXY: 172.16.0.1/12
+      #PUID: 
+      #PGID: 
+    ports:
+      - ${PORT:-80}:80
+    # # Optional healthcheck section:
+    healthcheck:
+      test: ["CMD", "cli/health.php"]
+      timeout: 10s
+      start_period: 60s
+      start_interval: 11s
+      interval: 75s
+      retries: 3
+
+volumes:
+  volumes:
+  nfs-config:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${NAS_IP},rw,nolock,soft,nfsvers=4"
+      device: ":${MNT_CONFIG}"
