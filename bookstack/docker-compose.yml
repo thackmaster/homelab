@@ -7,9 +7,10 @@ services:
     environment:
       - PUID=${UID}
       - PGID=${GID}
-      - TZ=America/Denver
+      - TZ=${TZ}
       - APP_URL=${URL}
       - APP_KEY=${APP_KEY}
+      - APP_PROXIES=10.201.0.0/24
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT}
       - DB_USERNAME=${DB_USER}
