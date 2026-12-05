@@ -1,0 +1,53 @@
+services:
+  hub:
+    hostname: hub
+    image: henrygd/beszel:latest
+    ports:
+      - 8090:8090
+    volumes:
+      - type: volume
+        source: nfs-ext-config
+        target: /beszel_data
+        volume:
+          nocopy: true
+          subpath: beszel
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+
+  agent:
+    hostname: "{{.Node.Hostname}}"
+    image: henrygd/beszel-agent:latest
+    depends_on:
+      - hub
+    ports:
+      - target: 45877
+        published: 45877
+        protocol: tcp
+        mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      PORT: 45877
+      KEY: ${KEY}
+      TOKEN: ${TOKEN}
+      HUB_URL: http://hub:8090
+    deploy:
+      mode: global
+
+volumes:
+  nfs-ext-config:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${NAS},rw,nolock,soft,nfsvers=4"
+      device: ":/volume1/nfs-share"
+
+networks:
+  default:
+    name: beszel_net
+    driver: overlay
+    internal: true
