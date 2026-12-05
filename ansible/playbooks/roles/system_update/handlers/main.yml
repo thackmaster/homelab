@@ -1,0 +1,4 @@
+---
+- name: Reboot server if required
+  ansible.builtin.reboot:
+    reboot_timeout: 300

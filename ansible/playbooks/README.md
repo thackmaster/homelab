@@ -28,3 +28,9 @@ You'll still be prompted for an SSH password and BECOME. Just hit enter for both
 ### Target specific device in inventory
 ```
 anisible-playbook playbook.yml --limit host -kK
+```
+
+### Exclude a specific host
+```
+ansible-playbook playbook.yml --limit 'all:!host.lan'
+```

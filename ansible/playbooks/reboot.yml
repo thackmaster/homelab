@@ -1,0 +1,8 @@
+- name: Reboot homelab servers
+  become: true
+  hosts: homelab
+  tasks:
+    - name: Reboot the server
+      ansible.builtin.reboot:
+        msg: "Reboot initiated by Ansible for maintenance."
+        reboot_timeout: 600
